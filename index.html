@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#2e7d32">
+    <meta name="description" content="拍照识别蔬菜·挑菜指南·菜谱推荐">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="买菜助手">
+    <link rel="manifest" href="manifest.json">
+    <title>买菜小助手 - 新鲜蔬菜指南</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary: #2e7d32;
+            --primary-light: #4caf50;
+            --secondary: #ff9800;
+            --bg: #f5f5f5;
+            --card: #ffffff;
+            --text: #333333;
+            --text-light: #666666;
+            --danger: #e53935;
+            --success: #43a047;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding-bottom: 80px;
+        }
+        .header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            padding: 20px 16px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        .header h1 { font-size: 22px; margin-bottom: 4px; }
+        .header p { font-size: 13px; opacity: 0.9; }
+        .tab-bar {
+            display: flex;
+            background: var(--card);
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            box-shadow: 0 -2px 8px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+        .tab-item {
+            flex: 1;
+            padding: 12px 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: none;
+            background: none;
+            font-size: 12px;
+            color: var(--text-light);
+        }
+        .tab-item.active { color: var(--primary); }
+        .tab-item .icon { font-size: 24px; display: block; margin-bottom: 4px; }
+        .page { display: none; padding: 16px; animation: fadeIn 0.3s; }
+        .page.active { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .card {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--primary);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card-title .emoji { font-size: 20px; }
+        .card-content { font-size: 14px; line-height: 1.7; color: var(--text); }
+        .tag {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            margin: 2px;
+        }
+        .tag-good { background: #e8f5e9; color: var(--success); }
+        .tag-bad { background: #ffebee; color: var(--danger); }
+        .tag-neutral { background: #fff3e0; color: var(--secondary); }
+        .search-box { display: flex; gap: 8px; margin-bottom: 16px; }
+        .search-input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 25px;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        .search-input:focus { border-color: var(--primary); }
+        .action-btn {
+            padding: 14px 20px;
+            border-radius: 25px;
+            border: none;
+            font-size: 15px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.3s;
+            flex: 1;
+        }
+        .action-btn:active { transform: scale(0.98); }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-secondary { background: var(--secondary); color: white; }
+        .btn-camera {
+            background: linear-gradient(135deg, #e91e63 0%, #f48fb1 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(233, 30, 99, 0.3);
+        }
+        .btn-camera .icon { font-size: 20px; }
+        .voice-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: none;
+            background: var(--primary);
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(46, 125, 50, 0.3);
+        }
+        .voice-btn:active { transform: scale(0.95); }
+        .voice-btn.recording { background: var(--danger); animation: pulse 1s infinite; }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        .ingredient-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+        .ingredient-tag {
+            padding: 6px 12px;
+            background: #e8f5e9;
+            border: 1px solid var(--primary-light);
+            border-radius: 20px;
+            font-size: 13px;
+            color: var(--primary);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .ingredient-tag:hover { background: var(--primary); color: white; }
+        .ingredient-tag .remove { margin-left: 4px; opacity: 0.6; }
+        .ingredient-tag .remove:hover { opacity: 1; }
+        .recipe-card {
+            background: var(--card);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .recipe-header {
+            background: linear-gradient(135deg, #ff9800 0%, #ffb74d 100%);
+            color: white;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .recipe-name { font-size: 16px; font-weight: 600; }
+        .recipe-cost { font-size: 12px; background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 12px; }
+        .recipe-body { padding: 12px 16px; }
+        .recipe-section { margin-bottom: 10px; }
+        .recipe-section-title { font-size: 13px; color: var(--text-light); margin-bottom: 4px; }
+        .recipe-section-content { font-size: 14px; line-height: 1.5; }
+        .veggie-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+        .veggie-item {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .veggie-item:active { transform: scale(0.98); }
+        .veggie-emoji { font-size: 40px; margin-bottom: 8px; }
+        .veggie-name { font-size: 14px; font-weight: 600; color: var(--text); }
+        .veggie-category { font-size: 11px; color: var(--text-light); margin-top: 4px; }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 200;
+            align-items: flex-end;
+        }
+        .modal.show { display: flex; }
+        .modal-content {
+            background: var(--card);
+            border-radius: 20px 20px 0 0;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: slideUp 0.3s;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+        .modal-header {
+            padding: 16px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            background: var(--card);
+            z-index: 10;
+        }
+        .modal-title { font-size: 18px; font-weight: 600; }
+        .modal-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: none;
+            background: #f5f5f5;
+            font-size: 18px;
+            cursor: pointer;
+        }
+        .modal-body { padding: 16px; }
+        .tip-list { list-style: none; }
+        .tip-item {
+            padding: 12px 0;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            gap: 12px;
+        }
+        .tip-item:last-child { border-bottom: none; }
+        .tip-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #e8f5e9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 18px;
+        }
+        .tip-text { font-size: 14px; line-height: 1.6; }
+        .category-tabs {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 12px;
+            overflow-x: auto;
+            padding-bottom: 8px;
+            -webkit-overflow-scrolling: touch;
+        }
+        .category-tab {
+            padding: 8px 14px;
+            border-radius: 20px;
+            border: 1px solid #e0e0e0;
+            background: white;
+            font-size: 13px;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .category-tab.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        .quick-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+        .quick-btn {
+            padding: 14px 10px;
+            border-radius: 12px;
+            border: none;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            font-size: 13px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.3s;
+        }
+        .quick-btn:active { transform: scale(0.95); }
+        .quick-btn .icon { font-size: 24px; display: block; margin-bottom: 4px; }
+        .no-result { text-align: center; padding: 20px; color: var(--text-light); }
+        .no-result .icon { font-size: 40px; margin-bottom: 8px; }
+        .camera-container {
+            position: relative;
+            width: 100%;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        #cameraVideo {
+            width: 100%;
+            display: block;
+        }
+        #cameraCanvas { display: none; }
+        .camera-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 20px;
+            background: linear-gradient(transparent, rgba(0,0,0,0.7));
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+        }
+        .camera-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: 4px solid white;
+            background: rgba(255,255,255,0.3);
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .camera-btn.capture {
+            background: white;
+            width: 70px;
+            height: 70px;
+        }
+        .camera-btn.close-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .captured-image {
+            width: 100%;
+            border-radius: 12px;
+            margin-bottom: 12px;
+        }
+        .identify-result {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            margin-bottom: 12px;
+        }
+        .identify-result .emoji { font-size: 60px; }
+        .identify-result .name { font-size: 20px; font-weight: 600; margin: 8px 0; }
+        .identify-result .category { color: var(--text-light); font-size: 14px; }
+        .action-buttons { display: flex; gap: 10px; }
+        .veggie-selector {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin: 12px 0;
+        }
+        .veggie-option {
+            padding: 10px 5px;
+            border-radius: 8px;
+            background: #f5f5f5;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .veggie-option:active { background: #e0e0e0; }
+        .veggie-option .emoji { font-size: 28px; display: block; }
+        .veggie-option .name { font-size: 11px; margin-top: 4px; }
+        .guide-card {
+            background: var(--card);
+            border-radius: 12px;
+            margin-bottom: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            cursor: pointer;
+        }
+        .guide-card-header {
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .guide-card-header .emoji { font-size: 32px; }
+        .guide-card-header .info { flex: 1; }
+        .guide-card-header .name { font-size: 16px; font-weight: 600; }
+        .guide-card-header .meta { font-size: 12px; color: var(--text-light); }
+        .guide-card-body {
+            padding: 0 16px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        .guide-card-body .tag { font-size: 11px; }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-light);
+        }
+        .loading .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #e0e0e0;
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 12px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🥬 买菜小助手</h1>
+        <p>拍照识别·挑菜指南·菜谱推荐</p>
+    </div>
+
+    <div id="page-home" class="page active">
+        <div class="quick-actions">
+            <button class="quick-btn" onclick="openCamera()">
+                <span class="icon">📷</span>
+                拍照识别
+            </button>
+            <button class="quick-btn" onclick="switchTab('guide')">
+                <span class="icon">🔍</span>
+                挑菜指南
+            </button>
+            <button class="quick-btn" onclick="showRecommend()">
+                <span class="icon">🍳</span>
+                今日推荐
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-title">
+                <span class="emoji">🎤</span>
+                语音输入食材
+            </div>
+            <div class="card-content">
+                <p style="margin-bottom: 12px;">说出你有的食材，我帮你推荐菜谱！</p>
+                <div class="search-box">
+                    <input type="text" class="search-input" id="ingredientInput" placeholder="例如：番茄、鸡蛋、青菜...">
+                    <button class="voice-btn" id="voiceBtn" onclick="toggleVoice()">🎤</button>
+                </div>
+                <div class="ingredient-tags" id="selectedIngredients"></div>
+                <div class="action-buttons">
+                    <button class="action-btn btn-primary" onclick="searchRecipes()">🔍 搜索菜谱</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="recipeResults"></div>
+    </div>
+
+    <div id="page-guide" class="page">
+        <div class="category-tabs" id="categoryTabs">
+            <button class="category-tab active" onclick="switchCategory('veggie')">🥬 蔬菜</button>
+            <button class="category-tab" onclick="switchCategory('meat')">🥩 肉类</button>
+            <button class="category-tab" onclick="switchCategory('seafood')">🦐 海鲜</button>
+            <button class="category-tab" onclick="switchCategory('tofu')">🧈 豆制品</button>
+            <button class="category-tab" onclick="switchCategory('eggs')">🥚 蛋类</button>
+            <button class="category-tab" onclick="switchCategory('fruit')">🍎 水果</button>
+        </div>
+        <div class="search-box">
+            <input type="text" class="search-input" id="guideSearch" placeholder="搜索名称..." oninput="filterGuide()">
+        </div>
+        <div id="guideList"></div>
+    </div>
+
+    <div id="page-veggies" class="page">
+        <div class="search-box">
+            <input type="text" class="search-input" id="veggieSearch" placeholder="搜索蔬菜名称..." oninput="filterVeggies()">
+        </div>
+        <div class="veggie-grid" id="veggieGrid"></div>
+    </div>
+
+    <div class="tab-bar">
+        <button class="tab-item active" onclick="switchTab('home')">
+            <span class="icon">🏠</span>
+            首页
+        </button>
+        <button class="tab-item" onclick="switchTab('guide')">
+            <span class="icon">🔍</span>
+            挑菜指南
+        </button>
+        <button class="tab-item" onclick="switchTab('identify')">
+            <span class="icon">📷</span>
+            拍照识别
+        </button>
+    </div>
+
+    <div class="modal" id="cameraModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title">📷 拍照识别蔬菜</span>
+                <button class="modal-close" onclick="closeCameraModal()">✕</button>
+            </div>
+            <div class="modal-body" id="cameraModalBody">
+                <div class="camera-container" id="cameraContainer" style="display: none;">
+                    <video id="cameraVideo" autoplay playsinline></video>
+                    <div class="camera-overlay">
+                        <button class="camera-btn close-btn" onclick="closeCameraModal()">✕</button>
+                        <button class="camera-btn capture" id="captureBtn" onclick="captureImage()"></button>
+                        <div style="width: 60px;"></div>
+                    </div>
+                </div>
+                <div id="cameraPlaceholder">
+                    <div style="text-align: center; padding: 40px 20px; background: #f5f5f5; border-radius: 12px;">
+                        <div style="font-size: 60px; margin-bottom: 16px;">📷</div>
+                        <p style="color: var(--text-light); margin-bottom: 16px;">拍摄蔬菜照片进行识别</p>
+                        <button class="action-btn btn-camera" onclick="startCamera()">
+                            <span class="icon">▶</span>
+                            开启摄像头
+                        </button>
+                    </div>
+                    <div style="margin-top: 16px;">
+                        <p style="font-size: 13px; color: var(--text-light); margin-bottom: 12px;">或者手动选择蔬菜：</p>
+                        <div class="veggie-selector" id="veggieSelector"></div>
+                    </div>
+                </div>
+                <div id="captureResult" style="display: none;">
+                    <img id="capturedImage" class="captured-image" src="" alt="拍摄的照片">
+                    <div id="identifyResult" class="identify-result" style="display: none;">
+                        <div class="emoji" id="resultEmoji"></div>
+                        <div class="name" id="resultName"></div>
+                        <div class="category" id="resultCategory"></div>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="action-btn btn-secondary" onclick="retakePhoto()">📷 重拍</button>
+                        <button class="action-btn btn-primary" id="viewGuideBtn" onclick="viewVeggieGuide()">查看挑菜指南</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="detailModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title" id="modalTitle">详情</span>
+                <button class="modal-close" onclick="closeModal()">✕</button>
+            </div>
+            <div class="modal-body" id="modalBody"></div>
+        </div>
+    </div>
+
+    <script>
+        const veggieData = [
+            { name: '番茄', emoji: '🍅', category: '茄果类', season: '全年', price: 'low', tips: ['表皮光滑无斑点', '颜色均匀红润', '按压有弹性', '果蒂新鲜绿色'], bad: ['表皮有裂纹', '过软或过硬', '果蒂枯萎'] },
+            { name: '黄瓜', emoji: '🥒', category: '瓜类', season: '春末至秋', price: 'low', tips: ['表皮刺小而密集', '颜色翠绿均匀', '瓜条直而细', '手感紧实'], bad: ['表皮发黄', '刺大稀疏', '瓜条粗细不均'] },
+            { name: '青菜', emoji: '🥬', category: '叶菜类', season: '全年', price: 'low', tips: ['叶片嫩绿完整', '茎部脆嫩多汁', '无黄叶烂叶', '根部白色健康'], bad: ['叶片发黄', '有虫眼', '茎部空心'] },
+            { name: '白菜', emoji: '🥬', category: '叶菜类', season: '秋冬季', price: 'low', tips: ['外叶翠绿紧实', '帮部白嫩', '无虫咬痕迹', '整体较重'], bad: ['外叶枯黄', '帮部发黄', '有黑点'] },
+            { name: '菠菜', emoji: '🥗', category: '叶菜类', season: '春秋', price: 'low', tips: ['叶片嫩绿厚实', '茎部红根健康', '无黄叶烂叶', '水分充足'], bad: ['叶片发黄', '根茎枯萎', '有泥沙'] },
+            { name: '土豆', emoji: '🥔', category: '根茎类', season: '全年', price: 'low', tips: ['表皮光滑干燥', '颜色均匀', '无发芽变绿', '硬实无软斑'], bad: ['发芽变绿', '表皮皱缩', '有虫洞'] },
+            { name: '胡萝卜', emoji: '🥕', category: '根茎类', season: '全年', price: 'low', tips: ['表皮光滑', '颜色橙红', '质地紧实', '无裂痕'], bad: ['表皮开裂', '有须根', '顶部发绿'] },
+            { name: '洋葱', emoji: '🧅', category: '葱蒜类', season: '全年', price: 'low', tips: ['表皮干燥光滑', '手感紧实', '顶部干燥', '重量较重'], bad: ['表皮潮湿', '发芽', '手感过轻'] },
+            { name: '大葱', emoji: '🌿', category: '葱蒜类', season: '全年', price: 'low', tips: ['葱白长而粗', '叶片翠绿', '无烂叶', '根部完整'], bad: ['叶片发黄', '葱白短小', '根部腐烂'] },
+            { name: '生姜', emoji: '🫚', category: '香辛类', season: '全年', price: 'medium', tips: ['表皮光滑', '颜色淡黄', '质地紧实', '气味浓郁'], bad: ['表皮皱缩', '发霉', '有黑点'] },
+            { name: '大蒜', emoji: '🧄', category: '葱蒜类', season: '全年', price: 'low', tips: ['表皮完整干燥', '蒜瓣饱满', '无发芽', '颜色正常'], bad: ['发芽', '表皮潮湿', '蒜瓣干瘪'] },
+            { name: '青椒', emoji: '🫑', category: '茄果类', season: '全年', price: 'low', tips: ['表皮光滑饱满', '颜色翠绿', '肉厚蒂绿', '有光泽'], bad: ['表皮皱缩', '有划痕', '蒂部枯萎'] },
+            { name: '红椒', emoji: '🌶️', category: '茄果类', season: '全年', price: 'medium', tips: ['表皮光滑', '颜色红艳', '肉厚饱满', '有光泽感'], bad: ['表皮暗淡', '有皱缩', '软烂'] },
+            { name: '茄子', emoji: '🍆', category: '茄果类', season: '夏秋季', price: 'low', tips: ['表皮紫亮光滑', '肉质紧实', '无斑点', '蒂部绿色'], bad: ['表皮暗淡', '有褐斑', '过软'] },
+            { name: '豆角', emoji: '🫘', category: '豆类', season: '夏季', price: 'low', tips: ['表皮翠绿', '粗细均匀', '无虫眼', '脆嫩易折'], bad: ['表皮发黄', '有虫洞', '粗细不均'] },
+            { name: '四季豆', emoji: '🫛', category: '豆类', season: '春末夏', price: 'low', tips: ['表皮光滑', '颜色翠绿', '无筋络', '脆嫩'], bad: ['表皮有皱纹', '颜色暗淡', '有虫眼'] },
+            { name: '西蓝花', emoji: '🥦', category: '甘蓝类', season: '秋冬季', price: 'medium', tips: ['花球紧实', '颜色深绿', '无黄叶', '茎部翠绿'], bad: ['花球松散', '有黄点', '茎部空心'] },
+            { name: '菜花', emoji: '🥦', category: '甘蓝类', season: '秋冬季', price: 'medium', tips: ['花球白净', '紧实无斑', '叶片翠绿', '无虫眼'], bad: ['花球发黄', '有黑点', '松散'] },
+            { name: '莲藕', emoji: '🪷', category: '水生类', season: '秋冬季', price: 'medium', tips: ['表皮黄白光滑', '藕节完整', '孔内无泥', '脆嫩'], bad: ['表皮发黑', '有锈斑', '孔内有泥'] },
+            { name: '芹菜', emoji: '🥗', category: '叶菜类', season: '全年', price: 'low', tips: ['茎秆脆嫩', '叶片翠绿', '无黄叶', '气味浓郁'], bad: ['叶片发黄', '茎秆空心', '有斑点'] },
+            { name: '生菜', emoji: '🥬', category: '叶菜类', season: '春秋', price: 'low', tips: ['叶片嫩绿', '茎部脆嫩', '无虫眼', '水分充足'], bad: ['叶片发黄', '有虫洞', '茎部变色'] },
+            { name: '苦瓜', emoji: '🥒', category: '瓜类', season: '夏季', price: 'medium', tips: ['表皮翠绿光亮', '疙瘩均匀', '质地紧实', '无黄斑'], bad: ['表皮发黄', '疙瘩过大', '有裂纹'] },
+            { name: '冬瓜', emoji: '🍈', category: '瓜类', season: '夏秋季', price: 'low', tips: ['表皮有白霜', '个大饱满', '手感紧实', '无伤痕'], bad: ['无白霜', '表皮发绿', '有软斑'] },
+            { name: '南瓜', emoji: '🎃', category: '瓜类', season: '秋冬季', price: 'low', tips: ['表皮橙红坚硬', '无虫眼', '瓜蒂干枯', '分量重'], bad: ['表皮有伤', '软烂', '有虫洞'] },
+            { name: '山药', emoji: '🍠', category: '根茎类', season: '秋冬季', price: 'medium', tips: ['表皮光滑', '颜色正常', '无斑点', '质地紧实'], bad: ['表皮有斑', '发红', '过细'] },
+            { name: '茭白', emoji: '🎋', category: '水生类', season: '夏秋季', price: 'medium', tips: ['表皮光滑嫩白', '无黑点', '质地紧实', '无虫眼'], bad: ['表皮发青', '有黑斑', '空心'] },
+            { name: '芦笋', emoji: '🌿', category: '茎菜类', season: '春季', price: 'high', tips: ['笋尖紧密', '颜色鲜绿', '茎秆挺直', '无纤维化'], bad: ['笋尖散开', '颜色暗淡', '过老纤维化'] },
+            { name: '香菇', emoji: '🍄', category: '菌菇类', season: '全年', price: 'medium', tips: ['伞盖完整', '颜色正常', '无斑点', '有香味'], bad: ['伞盖开裂', '有霉点', '变色'] },
+            { name: '金针菇', emoji: '🍄', category: '菌菇类', season: '全年', price: 'low', tips: ['颜色洁白', '菌盖小', '茎秆整齐', '无异味'], bad: ['发黄', '有斑点', '发黏'] },
+            { name: '平菇', emoji: '🍄', category: '菌菇类', season: '全年', price: 'low', tips: ['菌盖完整', '颜色正常', '边缘整齐', '无异味'], bad: ['边缘开裂', '变色', '有斑点'] }
+        ];
+
+        const meatData = [
+            { name: '五花肉', emoji: '🥩', category: '猪肉', season: '全年', price: 'medium', parts: ['上五花', '下五花', '梅花肉'], tips: ['肥瘦相间层次分明', '肉质紧实有弹性', '表皮光滑无毛', '颜色红润'], bad: ['肥瘦分层不清', '肉色暗淡', '有异味', '表皮有血点'] },
+            { name: '里脊肉', emoji: '🥩', category: '猪肉', season: '全年', price: 'medium', parts: ['大里脊', '小里脊'], tips: ['肉质细嫩', '色泽红润', '纹理清晰', '无筋无膜'], bad: ['肉色发暗', '有筋有膜', '按压无弹性'] },
+            { name: '前腿肉', emoji: '🥩', category: '猪肉', season: '全年', price: 'low', parts: ['前腿', '腱子肉'], tips: ['肉色红润', '筋膜少', '有弹性', '脂肪洁白'], bad: ['肉色发暗', '筋膜多', '有腥味'] },
+            { name: '后腿肉', emoji: '🥩', category: '猪肉', season: '全年', price: 'low', parts: ['后腿', '坐臀肉'], tips: ['肉质紧实', '瘦肉多', '筋膜少', '色泽正常'], bad: ['肉色暗淡', '筋膜多', '有异味'] },
+            { name: '排骨', emoji: '🍖', category: '猪肉', season: '全年', price: 'medium', parts: ['小排', '大排', '肋排'], tips: ['骨肉相连', '排骨颜色鲜红', '肉质有弹性', '无异味'], bad: ['肉色发暗', '骨头发暗', '有腥味'] },
+            { name: '筒骨', emoji: '🦴', category: '猪肉', season: '全年', price: 'low', parts: ['筒骨', '棒骨'], tips: ['骨壁厚实', '骨髓丰富', '表面干净', '无血迹'], bad: ['骨壁薄', '骨髓少', '有异味'] },
+            { name: '牛肉', emoji: '🥩', category: '牛肉', season: '全年', price: 'high', parts: ['牛腩', '牛里脊', '牛腱子', '牛排'], tips: ['肉色红润', '肌肉纹理清晰', '有光泽', '无异味'], bad: ['肉色发暗', '无光泽', '有酸味', '表面发黏'] },
+            { name: '牛腩', emoji: '🥩', category: '牛肉', season: '全年', price: 'high', parts: ['牛腩'], tips: ['肥瘦相间', '肉质细嫩', '筋膜少', '颜色鲜红'], bad: ['肥瘦分层不清', '筋膜过多', '肉色暗淡'] },
+            { name: '牛腱子', emoji: '🥩', category: '牛肉', season: '全年', price: 'high', parts: ['牛腱子'], tips: ['肉质紧实', '筋络分明', '色泽红润', '无脂肪'], bad: ['肉色发暗', '筋络模糊', '有异味'] },
+            { name: '羊肉', emoji: '🥩', category: '羊肉', season: '秋冬季', price: 'high', parts: ['羊排', '羊腿', '羊蝎子', '肥羊'], tips: ['肉色红润', '脂肪洁白', '无膻味', '有弹性'], bad: ['肉色发暗', '脂肪发黄', '膻味重', '有异味'] },
+            { name: '羊排', emoji: '🍖', category: '羊肉', season: '秋冬季', price: 'high', parts: ['羊排', '法式羊排'], tips: ['排骨整齐', '肉质厚实', '脂肪分布均匀', '无膻味'], bad: ['排骨碎', '肉质薄', '膻味重'] },
+            { name: '鸡胸肉', emoji: '🍗', category: '鸡肉', season: '全年', price: 'low', parts: ['鸡胸', '鸡小胸'], tips: ['肉质嫩白', '无淤血', '表皮光滑', '有弹性'], bad: ['肉色发暗', '有淤血', '表皮发黏', '无弹性'] },
+            { name: '鸡腿肉', emoji: '🍗', category: '鸡肉', season: '全年', price: 'low', parts: ['鸡腿', '去骨鸡腿'], tips: ['皮色正常', '肉质紧实', '无淤血', '脂肪金黄'], bad: ['皮色发暗', '肉质松散', '有淤血'] },
+            { name: '鸡翅', emoji: '🍗', category: '鸡肉', season: '全年', price: 'medium', parts: ['鸡翅中', '鸡翅尖', '全翅'], tips: ['表皮完整', '肉质饱满', '无淤血', '关节鲜红'], bad: ['表皮破损', '肉质萎缩', '有淤血', '关节发暗'] },
+            { name: '鸡爪', emoji: '🍗', category: '鸡肉', season: '全年', price: 'low', parts: ['鸡爪', '凤爪'], tips: ['表皮白净', '角质完整', '无淤血', '爪心饱满'], bad: ['表皮发黄', '角质脱落', '有淤血', '爪心干瘪'] },
+            { name: '鸡胗', emoji: '🍗', category: '鸡肉', season: '全年', price: 'low', parts: ['鸡胗', '鸡肫'], tips: ['色泽深红', '肌肉厚实', '无异味', '内壁完整'], bad: ['色泽发暗', '肌肉薄', '有异味', '内壁破损'] },
+            { name: '鸭肉', emoji: '🦆', category: '鸭肉', season: '秋冬季', price: 'medium', parts: ['鸭腿', '鸭胸', '整鸭'], tips: ['肉色红润', '表皮完整', '脂肪金黄', '无腥味'], bad: ['肉色发暗', '表皮破损', '脂肪发黄', '腥味重'] },
+            { name: '鹅肉', emoji: '🦢', category: '鹅肉', season: '秋冬季', price: 'high', parts: ['鹅腿', '鹅胸', '整鹅'], tips: ['肉色粉红', '肌肉发达', '脂肪洁白', '无异味'], bad: ['肉色发暗', '肌肉萎缩', '脂肪发黄', '有异味'] },
+            { name: '猪蹄', emoji: '🐷', category: '猪肉', season: '全年', price: 'medium', parts: ['猪蹄', '猪脚'], tips: ['表皮白净', '毛拔干净', '关节完整', '无淤血'], bad: ['表皮发黑', '毛没拔净', '关节破损', '有腥味'] },
+            { name: '猪心', emoji: '🫀', category: '猪肉', season: '全年', price: 'low', parts: ['猪心'], tips: ['颜色红润', '肌肉厚实', '无异味', '血管清晰'], bad: ['颜色发暗', '肌肉萎缩', '有异味', '血管发黑'] },
+            { name: '猪肝', emoji: '🫘', category: '猪肉', season: '全年', price: 'low', parts: ['猪肝'], tips: ['颜色红褐', '表面光滑', '无结节', '无异味'], bad: ['颜色发黑', '表面粗糙', '有结节', '有异味'] },
+            { name: '猪腰', emoji: '🫘', category: '猪肉', season: '全年', price: 'medium', parts: ['猪腰', '猪肾'], tips: ['颜色淡红', '表面光滑', '无白点', '无腥味'], bad: ['颜色发暗', '表面粗糙', '有白点', '腥味重'] }
+        ];
+
+        const seafoodData = [
+            { name: '鲈鱼', emoji: '🐟', category: '鱼类', season: '全年', price: 'medium', parts: ['鱼身', '鱼头', '鱼片'], tips: ['鱼眼明亮清澈', '鳞片完整', '鳃部鲜红', '无腥臭味'], bad: ['鱼眼浑浊', '鳞片脱落', '鳃部发暗', '有腥臭味'] },
+            { name: '草鱼', emoji: '🐟', category: '鱼类', season: '全年', price: 'low', parts: ['鱼身', '鱼头', '鱼片', '鱼尾'], tips: ['鳞片完整有光泽', '鱼眼清澈', '鳃部鲜红', '肉质紧实'], bad: ['鳞片脱落', '鱼眼浑浊', '鳃部发暗', '肉质松散'] },
+            { name: '鲤鱼', emoji: '🐟', category: '鱼类', season: '全年', price: 'low', parts: ['鱼身', '鱼头', '鱼鳞'], tips: ['鳞片金黄完整', '鱼眼明亮', '鳃部鲜红', '游动灵活'], bad: ['鳞片脱落', '鱼眼发白', '鳃部发暗', '反应迟钝'] },
+            { name: '鲫鱼', emoji: '🐟', category: '鱼类', season: '全年', price: 'low', parts: ['鱼身', '鱼头', '鱼籽'], tips: ['鱼眼明亮', '鳞片完整', '鳃部鲜红', '肉质鲜嫩'], bad: ['鱼眼浑浊', '鳞片脱落', '鳃部发暗', '有土腥味'] },
+            { name: '鳜鱼', emoji: '🐟', category: '鱼类', season: '春夏季', price: 'high', parts: ['鱼身', '鱼头', '鱼皮'], tips: ['体形完整', '鱼眼明亮', '鳞片完整', '肉质细嫩'], bad: ['体形破损', '鱼眼浑浊', '鳞片脱落', '肉质松散'] },
+            { name: '带鱼', emoji: '🐟', category: '鱼类', season: '秋冬季', price: 'medium', parts: ['鱼身', '鱼头'], tips: ['银鳞完整', '鱼眼明亮', '鱼肉有弹性', '无破肚'], bad: ['银鳞脱落', '鱼眼发白', '鱼肉松软', '破肚'] },
+            { name: '黄花鱼', emoji: '🐟', category: '鱼类', season: '全年', price: 'medium', parts: ['鱼身', '鱼头'], tips: ['鳞片金黄', '鱼眼凸起', '鳃部鲜红', '肉质紧实'], bad: ['鳞片发暗', '鱼眼塌陷', '鳃部发暗', '肉质松散'] },
+            { name: '三文鱼', emoji: '🐟', category: '鱼类', season: '全年', price: 'high', parts: ['鱼身', '鱼片', '鱼排'], tips: ['肉色橙红', '纹理清晰', '脂肪分明', '无异味'], bad: ['肉色发暗', '纹理模糊', '脂肪氧化', '有异味'] },
+            { name: '金枪鱼', emoji: '🐟', category: '鱼类', season: '全年', price: 'high', parts: ['鱼身', '鱼排', '鱼块'], tips: ['肉色鲜红', '有光泽', '肌肉紧实', '无血块'], bad: ['肉色发暗', '无光泽', '肌肉松散', '有血块'] },
+            { name: '鳗鱼', emoji: '🐍', category: '鱼类', season: '全年', price: 'high', parts: ['鳗鱼段', '鳗鱼头'], tips: ['表皮光滑', '鱼肉白净', '无黏液', '有弹性'], bad: ['表皮粗糙', '鱼肉发黄', '黏液过多', '无弹性'] },
+            { name: '鲳鱼', emoji: '🐟', category: '鱼类', season: '全年', price: 'medium', parts: ['鱼身', '鱼头'], tips: ['体形扁平', '鳞片完整', '鱼眼凸起', '肉质细嫩'], bad: ['体形不完整', '鳞片脱落', '鱼眼塌陷', '肉质粗糙'] },
+            { name: '多宝鱼', emoji: '🐟', category: '鱼类', season: '全年', price: 'high', parts: ['鱼身', '鱼片', '鱼排'], tips: ['鱼眼明亮', '鳃部鲜红', '鱼肉白净', '无异味'], bad: ['鱼眼浑浊', '鳃部发暗', '鱼肉发黄', '有腥味'] },
+            { name: '虾', emoji: '🦐', category: '虾类', season: '全年', price: 'medium', parts: ['整虾', '虾仁', '虾尾'], tips: ['外壳青亮', '虾眼清晰', '虾肉紧实', '有鲜腥味'], bad: ['外壳发红', '虾眼发黑', '虾肉松软', '有氨味'] },
+            { name: '基围虾', emoji: '🦐', category: '虾类', season: '全年', price: 'medium', parts: ['整虾', '虾仁'], tips: ['外壳透明', '虾眼清晰', '虾肉弹牙', '无异味'], bad: ['外壳发红', '虾眼浑浊', '虾肉发软', '有腥味'] },
+            { name: '龙虾', emoji: '🦞', category: '虾类', season: '全年', price: 'high', parts: ['龙虾身', '龙虾尾', '龙虾钳'], tips: ['外壳完整', '虾肉饱满', '活性强', '无异味'], bad: ['外壳破损', '虾肉萎缩', '活性差', '有腥味'] },
+            { name: '皮皮虾', emoji: '🦐', category: '虾类', season: '春夏季', price: 'medium', parts: ['整只', '虾肉'], tips: ['外壳完整', '虾肉饱满', '活力强', '无异味'], bad: ['外壳破损', '虾肉空壳', '活力差', '有腥味'] },
+            { name: '梭子蟹', emoji: '🦀', category: '蟹类', season: '秋冬季', price: 'high', parts: ['蟹身', '蟹钳', '蟹黄'], tips: ['蟹壳青亮', '蟹腿完整', '蟹黄饱满', '活力强'], bad: ['蟹壳发暗', '蟹腿残缺', '蟹黄不足', '活力差'] },
+            { name: '大闸蟹', emoji: '🦀', category: '蟹类', season: '秋冬季', price: 'high', parts: ['蟹身', '蟹钳', '蟹黄', '蟹膏'], tips: ['蟹壳青亮', '蟹腿完整', '蟹黄橘红', '活力强'], bad: ['蟹壳发黄', '蟹腿残缺', '蟹黄发黑', '活力差'] },
+            { name: '帝王蟹', emoji: '🦀', category: '蟹类', season: '秋冬季', price: 'high', parts: ['蟹腿', '蟹身', '蟹钳'], tips: ['蟹壳完整', '蟹腿饱满', '关节灵活', '无异味'], bad: ['蟹壳破损', '蟹腿干瘪', '关节僵硬', '有腥味'] },
+            { name: '鲍鱼', emoji: '🐚', category: '贝类', season: '全年', price: 'high', parts: ['整只', '鲍鱼肉'], tips: ['外壳完整', '鲍鱼肉有弹性', '吸力强', '无异味'], bad: ['外壳破损', '鲍鱼肉发软', '吸力弱', '有腥味'] },
+            { name: '扇贝', emoji: '🐚', category: '贝类', season: '全年', price: 'medium', parts: ['整只', '扇贝肉'], tips: ['外壳完整', '贝肉饱满', '色泽正常', '无沙'], bad: ['外壳破损', '贝肉萎缩', '色泽发暗', '有沙'] },
+            { name: '生蚝', emoji: '🦪', category: '贝类', season: '秋冬季', price: 'high', parts: ['整只', '蚝肉'], tips: ['外壳完整', '蚝肉饱满', '汁水丰富', '无异味'], bad: ['外壳开口', '蚝肉干瘪', '汁水流失', '有腥味'] },
+            { name: '花蛤', emoji: '🐚', category: '贝类', season: '全年', price: 'low', parts: ['整只'], tips: ['外壳完整', '蛤肉饱满', '有活性', '无沙'], bad: ['外壳破损', '蛤肉干瘪', '已死', '有沙'] },
+            { name: '蛏子', emoji: '🐚', category: '贝类', season: '春夏季', price: 'medium', parts: ['整只', '蛏子肉'], tips: ['外壳完整', '蛏肉饱满', '伸缩有力', '无泥沙'], bad: ['外壳破损', '蛏肉干瘪', '伸缩无力', '有泥沙'] },
+            { name: '海参', emoji: '🥒', category: '海产', season: '全年', price: 'high', parts: ['整只', '海参段'], tips: ['体形完整', '刺完整', '肉质紧实', '无异味'], bad: ['体形破损', '刺脱落', '肉质松软', '有腥味'] },
+            { name: '海带', emoji: '🥬', category: '海产', season: '全年', price: 'low', parts: ['海带结', '海带丝', '海带片'], tips: ['颜色翠绿', '叶片完整', '无泥沙', '有光泽'], bad: ['颜色发暗', '叶片破损', '有泥沙', '无光泽'] },
+            { name: '紫菜', emoji: '🥬', category: '海产', season: '全年', price: 'low', parts: ['饼紫菜', '散紫菜'], tips: ['颜色紫黑', '叶片完整', '无沙', '有光泽'], bad: ['颜色发红', '叶片破碎', '有沙', '无光泽'] }
+        ];
+
+        const tofuData = [
+            { name: '北豆腐', emoji: '🧈', category: '豆腐', season: '全年', price: 'low', parts: ['整块', '豆腐片'], tips: ['颜色微黄', '质地紧实', '有豆香', '无酸味'], bad: ['颜色过白', '质地松散', '有酸味', '有异味'] },
+            { name: '南豆腐', emoji: '🧈', category: '豆腐', season: '全年', price: 'low', parts: ['整块'], tips: ['颜色白皙', '质地嫩滑', '有豆香', '无酸味'], bad: ['颜色发暗', '质地粗糙', '有酸味', '有异味'] },
+            { name: '嫩豆腐', emoji: '🧈', category: '豆腐', season: '全年', price: 'low', parts: ['整块'], tips: ['颜色白皙', '表面光滑', '有弹性', '无酸味'], bad: ['颜色发黄', '表面粗糙', '无弹性', '有酸味'] },
+            { name: '老豆腐', emoji: '🧈', category: '豆腐', season: '全年', price: 'low', parts: ['整块', '豆腐片'], tips: ['颜色微黄', '质地紧实', '豆香浓郁', '无酸味'], bad: ['颜色发暗', '质地松散', '有酸味', '有异味'] },
+            { name: '豆腐皮', emoji: '🧈', category: '豆腐', season: '全年', price: 'medium', parts: ['整张', '豆腐皮丝'], tips: ['颜色淡黄', '厚薄均匀', '有韧性', '无异味'], bad: ['颜色过深', '厚薄不均', '易碎', '有酸味'] },
+            { name: '腐竹', emoji: '🧈', category: '豆腐', season: '全年', price: 'medium', parts: ['整根', '腐竹段'], tips: ['颜色淡黄', '条形完整', '干燥适度', '有豆香'], bad: ['颜色过深', '条形破碎', '潮湿', '有异味'] },
+            { name: '油豆腐', emoji: '🧈', category: '豆腐', season: '全年', price: 'low', parts: ['整块'], tips: ['外皮金黄', '内部空心', '膨胀饱满', '无油腻味'], bad: ['外皮发黑', '塌陷', '过于油腻', '有异味'] },
+            { name: '豆腐干', emoji: '🧈', category: '豆腐', season: '全年', price: 'low', parts: ['整块'], tips: ['颜色正常', '质地紧实', '切面光滑', '无异味'], bad: ['颜色发暗', '质地松散', '切面粗糙', '有酸味'] },
+            { name: '香干', emoji: '🧈', category: '豆腐', season: '全年', price: 'low', parts: ['整块'], tips: ['颜色深褐', '质地紧实', '有烟熏香', '无异味'], bad: ['颜色发黑', '质地松散', '有霉味', '有酸味'] },
+            { name: '素鸡', emoji: '🧈', category: '豆腐', season: '全年', price: 'low', parts: ['整根', '切片'], tips: ['颜色正常', '质地紧实', '有豆香', '无酸味'], bad: ['颜色发暗', '质地松散', '有酸味', '有异味'] }
+        ];
+
+        const eggsData = [
+            { name: '鸡蛋', emoji: '🥚', category: '蛋类', season: '全年', price: 'low', parts: ['整枚'], tips: ['蛋壳粗糙', '颜色正常', '有重量感', '摇晃无声'], bad: ['蛋壳光滑', '颜色异常', '过轻', '摇晃有声响'] },
+            { name: '土鸡蛋', emoji: '🥚', category: '蛋类', season: '全年', price: 'medium', parts: ['整枚'], tips: ['蛋壳粗糙', '蛋黄橙红', '蛋清浓稠', '个头较小'], bad: ['蛋壳光滑', '蛋黄颜色浅', '蛋清稀薄', '个头过大'] },
+            { name: '鸭蛋', emoji: '🥚', category: '蛋类', season: '全年', price: 'medium', parts: ['整枚'], tips: ['蛋壳光滑', '颜色青白', '个头较大', '摇晃无声'], bad: ['蛋壳粗糙', '颜色发暗', '个头过小', '摇晃有声响'] },
+            { name: '咸鸭蛋', emoji: '🥚', category: '蛋类', season: '全年', price: 'medium', parts: ['整枚'], tips: ['蛋壳完好', '蛋黄流油', '蛋白不稀', '咸度适中'], bad: ['蛋壳破损', '蛋黄干硬', '蛋白稀薄', '过咸'] },
+            { name: '皮蛋', emoji: '🥚', category: '蛋类', season: '全年', price: 'medium', parts: ['整枚'], tips: ['蛋壳完好', '蛋白凝固', '蛋黄心硬', '无异味'], bad: ['蛋壳破损', '蛋白稀软', '蛋黄过软', '有氨味'] },
+            { name: '鹅蛋', emoji: '🥚', category: '蛋类', season: '全年', price: 'medium', parts: ['整枚'], tips: ['蛋壳光滑', '颜色淡灰', '个头最大', '摇晃无声'], bad: ['蛋壳粗糙', '颜色发暗', '个头过小', '摇晃有声响'] },
+            { name: '鹌鹑蛋', emoji: '🥚', category: '蛋类', season: '全年', price: 'medium', parts: ['整枚'], tips: ['蛋壳光滑', '颜色正常', '个头均匀', '摇晃无声'], bad: ['蛋壳破损', '颜色异常', '个头差异大', '摇晃有声响'] }
+        ];
+
+        const fruitData = [
+            { name: '苹果', emoji: '🍎', category: '水果', season: '全年', price: 'medium', parts: ['整果', '果肉'], tips: ['表皮光滑红润', '果蒂新鲜', '按压有弹性', '无碰伤'], bad: ['表皮有斑点', '果蒂枯萎', '过软或过硬', '有碰伤'] },
+            { name: '香蕉', emoji: '🍌', category: '水果', season: '全年', price: 'low', parts: ['整把', '单根'], tips: ['表皮金黄', '果身饱满', '无黑斑', '有香味'], bad: ['表皮发黑', '果身干瘪', '有黑斑', '过生或过熟'] },
+            { name: '橙子', emoji: '🍊', category: '水果', season: '冬季', price: 'medium', parts: ['整果', '果肉', '果汁'], tips: ['表皮光滑', '颜色橙黄', '重量较重', '按压有弹性'], bad: ['表皮粗糙', '颜色暗淡', '重量过轻', '有霉点'] },
+            { name: '葡萄', emoji: '🍇', category: '水果', season: '夏秋季', price: 'medium', parts: ['整串', '果粒'], tips: ['果粒饱满', '表皮有白霜', '果梗绿色', '无脱落'], bad: ['果粒干瘪', '表皮发皱', '果梗枯萎', '有脱落'] },
+            { name: '草莓', emoji: '🍓', category: '水果', season: '春冬季', price: 'high', parts: ['整果'], tips: ['表皮鲜红', '果粒饱满', '有香味', '无白点'], bad: ['表皮发白', '果粒塌陷', '有白点', '有磕伤'] },
+            { name: '西瓜', emoji: '🍉', category: '水果', season: '夏季', price: 'low', parts: ['整瓜', '瓜片', '瓜块'], tips: ['表皮翠绿条纹清晰', '瓜蒂卷曲', '敲击声音清脆', '重量较重'], bad: ['表皮暗淡', '瓜蒂干枯', '敲击声音沉闷', '过轻'] },
+            { name: '哈密瓜', emoji: '🍈', category: '水果', season: '夏季', price: 'medium', parts: ['整瓜', '瓜块'], tips: ['表皮金黄', '网纹清晰', '有香味', '按压两头稍软'], bad: ['表皮发青', '网纹模糊', '无香味', '过软或过硬'] },
+            { name: '芒果', emoji: '🥭', category: '水果', season: '夏季', price: 'medium', parts: ['整果', '果肉'], tips: ['表皮光滑', '颜色金黄', '有芒果香', '按压有弹性'], bad: ['表皮有黑斑', '颜色发青', '无香味', '有汁液流出'] },
+            { name: '猕猴桃', emoji: '🥝', category: '水果', season: '秋冬季', price: 'medium', parts: ['整果', '果肉'], tips: ['表皮毛少均匀', '颜色褐绿', '按压有弹性', '有香味'], bad: ['表皮毛脱落', '颜色发黑', '过软或过硬', '有腐烂'] },
+            { name: '菠萝', emoji: '🍍', category: '水果', season: '春夏季', price: 'low', parts: ['整果', '切片'], tips: ['叶片翠绿', '果眼清晰', '按压有弹性', '有菠萝香'], bad: ['叶片枯黄', '果眼发黑', '过软或过硬', '无香味'] },
+            { name: '火龙果', emoji: '🐉', category: '水果', season: '全年', price: 'medium', parts: ['整果', '果肉'], tips: ['表皮鲜红', '鳞片翠绿', '重量较重', '按压有弹性'], bad: ['表皮发皱', '鳞片发黄', '重量过轻', '有腐烂'] },
+            { name: '榴莲', emoji: '🥭', category: '水果', season: '夏秋季', price: 'high', parts: ['整果', '果肉'], tips: ['外壳裂纹明显', '有浓郁香味', '按压有弹性', '刺能合拢'], bad: ['外壳无裂纹', '无香味或异味', '过软或过硬', '刺尖硬'] },
+            { name: '柚子', emoji: '🍊', category: '水果', season: '秋冬季', price: 'medium', parts: ['整果', '果肉'], tips: ['表皮光滑', '颜色淡黄', '重量较重', '按压有弹性'], bad: ['表皮粗糙', '颜色发青', '重量过轻', '有霉点'] },
+            { name: '梨', emoji: '🍐', category: '水果', season: '秋冬季', price: 'low', parts: ['整果', '果肉'], tips: ['表皮光滑', '颜色金黄', '果柄新鲜', '按压有弹性'], bad: ['表皮有斑点', '颜色发青', '果柄干枯', '有虫眼'] },
+            { name: '桃子', emoji: '🍑', category: '水果', season: '夏季', price: 'medium', parts: ['整果', '果肉'], tips: ['表皮绒毛均匀', '颜色粉红', '有香味', '按压有弹性'], bad: ['表皮光滑无绒毛', '颜色发青', '无香味', '有碰伤'] },
+            { name: '杏子', emoji: '🍑', category: '水果', season: '夏季', price: 'medium', parts: ['整果', '果肉'], tips: ['表皮光滑', '颜色橙黄', '有香味', '按压有弹性'], bad: ['表皮有斑点', '颜色发青', '无香味', '过软'] },
+            { name: '樱桃', emoji: '🍒', category: '水果', season: '春夏季', price: 'high', parts: ['整果'], tips: ['表皮光滑', '颜色红亮', '果梗翠绿', '有弹性'], bad: ['表皮有褶皱', '颜色暗淡', '果梗枯萎', '有裂口'] },
+            { name: '龙眼', emoji: '🐉', category: '水果', season: '夏季', price: 'medium', parts: ['整果', '果肉'], tips: ['表皮光滑', '颜色淡黄', '果肉饱满', '有香味'], bad: ['表皮发黑', '果肉干瘪', '有裂缝', '无香味'] },
+            { name: '荔枝', emoji: '🍒', category: '水果', season: '夏季', price: 'medium', parts: ['整果', '果肉'], tips: ['表皮鲜红', '鳞片突出', '果肉饱满', '有香味'], bad: ['表皮发黑', '鳞片扁平', '果肉干瘪', '有酒精味'] },
+            { name: '石榴', emoji: '🍎', category: '水果', season: '秋季', price: 'medium', parts: ['整果', '籽粒'], tips: ['表皮光滑', '颜色红润', '顶部开裂', '重量较重'], bad: ['表皮有斑点', '颜色暗淡', '顶部闭合', '重量过轻'] },
+            { name: '柿子', emoji: '🍅', category: '水果', season: '秋季', price: 'low', parts: ['整果', '果肉'], tips: ['表皮光滑', '颜色橙红', '果柄新鲜', '软硬适中'], bad: ['表皮有黑斑', '颜色发青', '果柄干枯', '过软腐烂'] },
+            { name: '甘蔗', emoji: '🎋', category: '水果', season: '秋冬季', price: 'low', parts: ['整根', '节段'], tips: ['表皮光亮', '颜色青绿', '节间均匀', '无虫眼'], bad: ['表皮暗淡', '颜色发红', '节间不均', '有虫眼'] },
+            { name: '椰子', emoji: '🥥', category: '水果', season: '全年', price: 'medium', parts: ['整果', '椰汁', '椰肉'], tips: ['表皮完整', '重量较重', '摇动有水声', '有椰香'], bad: ['表皮破损', '重量过轻', '无水声', '无香味'] },
+            { name: '百香果', emoji: '🍈', category: '水果', season: '夏秋季', price: 'medium', parts: ['整果', '果肉'], tips: ['表皮发皱', '颜色紫红', '重量较重', '有香味'], bad: ['表皮光滑', '颜色发青', '重量过轻', '无香味'] },
+            { name: '蓝莓', emoji: '🫐', category: '水果', season: '夏秋季', price: 'high', parts: ['整果'], tips: ['表皮有白霜', '颜色深蓝', '果粒饱满', '无破裂'], bad: ['表皮发红', '果粒干瘪', '有破裂', '有异味'] }
+        ];
+
+        const recipes = [
+            { name: '番茄炒蛋', emoji: '🍳', cost: '成本低', time: '10分钟', difficulty: '简单', ingredients: ['番茄', '鸡蛋', '葱', '盐', '油'], steps: ['番茄切块，鸡蛋打散', '热锅凉油炒蛋液', '盛出备用', '另起锅炒番茄', '加入鸡蛋翻炒', '加盐调味出锅'], tips: '番茄要炒出汁水才好吃' },
+            { name: '蒜蓉青菜', emoji: '🥬', cost: '成本低', time: '5分钟', difficulty: '简单', ingredients: ['青菜', '蒜', '盐', '油'], steps: ['青菜洗净沥干', '蒜切末', '热锅爆香蒜末', '大火快炒青菜', '加盐调味'], tips: '全程大火，断生即出锅' },
+            { name: '酸辣土豆丝', emoji: '🥔', cost: '成本低', time: '15分钟', difficulty: '中等', ingredients: ['土豆', '干辣椒', '醋', '盐', '葱'], steps: ['土豆切细丝泡水', '热锅凉油爆香干辣椒', '土豆丝沥干下锅', '大火快炒', '烹入醋', '加盐调味撒葱花'], tips: '土豆丝要泡水去淀粉才爽脆' },
+            { name: '黄瓜拌凉菜', emoji: '🥒', cost: '成本低', time: '10分钟', difficulty: '简单', ingredients: ['黄瓜', '蒜', '醋', '生抽', '香油', '盐'], steps: ['黄瓜拍碎切块', '蒜切末', '加蒜末、醋、生抽', '淋香油', '加盐拌匀'], tips: '拍黄瓜比切更入味' },
+            { name: '可乐鸡翅', emoji: '🍗', cost: '成本中等', time: '30分钟', difficulty: '中等', ingredients: ['鸡翅', '可乐', '生抽', '姜', '葱'], steps: ['鸡翅划两刀', '焯水去腥', '热锅煎至金黄', '加可乐和调料', '大火收汁'], tips: '可乐不用太多，刚好没过鸡翅' },
+            { name: '地三鲜', emoji: '🍆', cost: '成本低', time: '20分钟', difficulty: '中等', ingredients: ['土豆', '茄子', '青椒', '蒜', '生抽', '蚝油'], steps: ['土豆、茄子切块', '分别炸至金黄', '青椒过油', '调酱汁', '所有食材翻炒', '收汁出锅'], tips: '土豆和茄子要炸透才好吃' },
+            { name: '干煸四季豆', emoji: '🫛', cost: '成本低', time: '15分钟', difficulty: '中等', ingredients: ['四季豆', '肉末', '干辣椒', '芽菜', '蒜'], steps: ['四季豆去筋切段', '炸至虎皮状', '肉末煸香', '加入干辣椒蒜末', '四季豆回锅', '加芽菜调味'], tips: '四季豆一定要炸熟' },
+            { name: '宫保鸡丁', emoji: '🍗', cost: '成本中等', time: '20分钟', difficulty: '中等', ingredients: ['鸡胸肉', '花生米', '干辣椒', '黄瓜', '葱', '花椒'], steps: ['鸡肉切丁上浆', '花生米炸酥', '调制宫保汁', '鸡丁滑熟', '爆香花椒干辣椒', '所有食材翻炒', '倒入汁水收汁', '撒花生米'], tips: '鸡丁要嫩，花生米最后放' },
+            { name: '红烧肉', emoji: '🥩', cost: '成本中等', time: '60分钟', difficulty: '较难', ingredients: ['五花肉', '冰糖', '生抽', '老抽', '八角', '桂皮'], steps: ['五花肉切块焯水', '炒糖色', '下肉块翻炒', '加调料和水', '大火烧开转小火', '炖1小时', '大火收汁'], tips: '五花肉要选肥瘦相间的' },
+            { name: '鱼香肉丝', emoji: '🥩', cost: '成本中等', time: '20分钟', difficulty: '中等', ingredients: ['猪里脊', '木耳', '胡萝卜', '青椒', '泡椒', '蒜'], steps: ['肉丝上浆', '调制鱼香汁', '肉丝滑熟', '爆香泡椒蒜末', '下蔬菜丝', '肉丝回锅', '倒入汁水翻炒'], tips: '鱼香汁的比例很重要' },
+            { name: '清蒸鲈鱼', emoji: '🐟', cost: '成本中等', time: '20分钟', difficulty: '中等', ingredients: ['鲈鱼', '葱', '姜', '蒸鱼豉油', '料酒'], steps: ['鲈鱼处理干净', '划几刀抹料酒', '铺上葱姜', '大火蒸10分钟', '倒掉蒸出的水', '淋上蒸鱼豉油', '热油激香'], tips: '蒸鱼时间要控制好' },
+            { name: '凉拌黄瓜', emoji: '🥒', cost: '成本低', time: '10分钟', difficulty: '简单', ingredients: ['黄瓜', '蒜', '小米辣', '醋', '生抽', '白糖'], steps: ['黄瓜拍碎', '切段', '蒜和小米辣切末', '调凉拌汁', '食材拌匀', '冰箱冷藏10分钟'], tips: '黄瓜现拌现吃最脆' },
+            { name: '番茄蛋汤', emoji: '🍅', cost: '成本低', time: '15分钟', difficulty: '简单', ingredients: ['番茄', '鸡蛋', '葱', '盐', '香油'], steps: ['番茄切块', '鸡蛋打散', '水烧开', '番茄煮出味', '蛋液淋入', '加盐调味', '撒葱花淋香油'], tips: '蛋液要等水开才下' },
+            { name: '紫菜蛋花汤', emoji: '🥣', cost: '成本低', time: '10分钟', difficulty: '简单', ingredients: ['紫菜', '鸡蛋', '虾皮', '葱', '盐', '香油'], steps: ['水烧开', '紫菜撕碎放入', '蛋液淋入', '加虾皮', '加盐调味', '撒葱花淋香油'], tips: '简单快手汤' },
+            { name: '蛋炒饭', emoji: '🍚', cost: '成本低', time: '10分钟', difficulty: '简单', ingredients: ['米饭', '鸡蛋', '葱', '盐', '油'], steps: ['米饭打散', '鸡蛋打散', '热锅多油炒蛋', '盛出备用', '米饭下锅翻炒', '蛋碎回锅', '加葱花盐调味'], tips: '用隔夜饭炒更好' },
+            { name: '青椒肉丝', emoji: '🫑', cost: '成本低', time: '15分钟', difficulty: '简单', ingredients: ['青椒', '猪里脊', '盐', '生抽', '淀粉'], steps: ['青椒切丝', '肉丝上浆', '肉丝滑熟', '青椒炒至断生', '肉丝回锅', '加调料调味'], tips: '青椒不要炒太软' },
+            { name: '蒜蓉西兰花', emoji: '🥦', cost: '成本低', time: '10分钟', difficulty: '简单', ingredients: ['西兰花', '蒜', '盐', '蚝油'], steps: ['西兰花切小朵焯水', '蒜切末', '热锅爆香蒜末', '西兰花回锅', '加蚝油盐调味'], tips: '西兰花焯水不要太久' },
+            { name: '醋溜白菜', emoji: '🥬', cost: '成本低', time: '10分钟', difficulty: '简单', ingredients: ['白菜', '干辣椒', '醋', '盐', '生抽'], steps: ['白菜切块', '热锅爆香干辣椒', '大火爆炒白菜', '烹入醋', '加调料调味'], tips: '大火爆炒才香' },
+            { name: '麻婆豆腐', emoji: '🧈', cost: '成本低', time: '15分钟', difficulty: '中等', ingredients: ['豆腐', '肉末', '豆瓣酱', '花椒', '葱', '蒜'], steps: ['豆腐切块焯水', '肉末煸香', '爆香豆瓣酱', '加水烧开', '豆腐下锅', '勾芡出锅', '撒花椒粉葱花'], tips: '豆腐焯水可以去豆腥' },
+            { name: '蚂蚁上树', emoji: '🍜', cost: '成本低', time: '15分钟', difficulty: '中等', ingredients: ['粉丝', '肉末', '豆瓣酱', '葱', '蒜'], steps: ['粉丝泡软', '肉末煸香', '爆香豆瓣酱', '加水烧开', '粉丝下锅', '收汁翻炒'], tips: '粉丝不要泡太久' },
+            { name: '回锅肉', emoji: '🥓', cost: '成本中等', time: '25分钟', difficulty: '中等', ingredients: ['五花肉', '青椒', '郫县豆瓣酱', '蒜苗', '甜面酱'], steps: ['五花肉煮至断生', '切片', '煸炒出油', '加豆瓣酱', '加甜面酱', '下青椒蒜苗', '翻炒出锅'], tips: '五花肉要煮到筷子能插入' },
+            { name: '蒜香排骨', emoji: '🍖', cost: '成本中等', time: '30分钟', difficulty: '较难', ingredients: ['排骨', '蒜', '料酒', '生抽', '淀粉'], steps: ['排骨剁块', '蒜切末', '排骨腌制', '炸至金黄', '蒜末爆香', '排骨回锅', '翻炒均匀'], tips: '排骨要炸两遍才酥' },
+            { name: '糖醋里脊', emoji: '🍖', cost: '成本中等', time: '25分钟', difficulty: '较难', ingredients: ['里脊肉', '番茄酱', '醋', '糖', '淀粉', '白芝麻'], steps: ['里脊切条上浆', '调制糖醋汁', '肉条炸至金黄', '复炸酥脆', '糖醋汁熬浓', '肉条回锅', '裹汁撒芝麻'], tips: '糖醋汁比例2:1:3' },
+            { name: '红烧茄子', emoji: '🍆', cost: '成本低', time: '15分钟', difficulty: '简单', ingredients: ['茄子', '蒜', '生抽', '老抽', '糖'], steps: ['茄子切滚刀块', '加盐腌制', '挤干水分', '炸至金黄', '调红烧汁', '茄子下锅', '收汁'], tips: '茄子腌制后要挤干水' },
+            { name: '丝瓜炒蛋', emoji: '🥚', cost: '成本低', time: '10分钟', difficulty: '简单', ingredients: ['丝瓜', '鸡蛋', '盐', '姜'], steps: ['丝瓜切片', '鸡蛋打散', '热锅滑蛋', '盛出备用', '丝瓜翻炒', '鸡蛋回锅', '加盐调味'], tips: '丝瓜可不去皮' },
+            { name: '苦瓜煎蛋', emoji: '🥚', cost: '成本低', time: '15分钟', difficulty: '简单', ingredients: ['苦瓜', '鸡蛋', '盐', '油'], steps: ['苦瓜切片焯水', '挤干水分', '鸡蛋打散', '苦瓜加入蛋液', '热锅摊蛋饼', '两面煎熟'], tips: '苦瓜焯水可去苦味' },
+            { name: '秋葵蒸蛋', emoji: '🥚', cost: '成本低', time: '15分钟', difficulty: '简单', ingredients: ['秋葵', '鸡蛋', '生抽', '香油'], steps: ['秋葵切片', '鸡蛋打散加水', '秋葵放入蛋液', '覆保鲜膜蒸10分钟', '淋生抽香油'], tips: '蛋液水比例1:1.5' },
+            { name: '香干肉丝', emoji: '🥩', cost: '成本低', time: '15分钟', difficulty: '简单', ingredients: ['香干', '里脊肉', '青椒', '盐', '生抽'], steps: ['香干切丝', '肉丝上浆', '肉丝滑熟', '香干青椒翻炒', '肉丝回锅', '调味出锅'], tips: '香干要炒热' },
+            { name: '腐竹烧肉', emoji: '🥩', cost: '成本中等', time: '30分钟', difficulty: '中等', ingredients: ['腐竹', '五花肉', '生抽', '老抽', '糖'], steps: ['腐竹泡软切段', '五花肉切块', '煸炒五花肉', '加调料', '腐竹放入', '加水焖煮', '大火收汁'], tips: '腐竹要泡透' },
+            { name: '木须肉', emoji: '🥩', cost: '成本低', time: '15分钟', difficulty: '简单', ingredients: ['猪里脊', '木耳', '鸡蛋', '黄瓜', '胡萝卜'], steps: ['肉丝上浆', '鸡蛋炒熟', '肉丝滑熟', '木耳焯水', '所有食材翻炒', '调味出锅'], tips: '木耳要泡发择洗干净' },
+            { name: '水煮牛肉', emoji: '🥩', cost: '成本中等', time: '25分钟', difficulty: '较难', ingredients: ['牛肉', '豆芽', '生菜', '干辣椒', '花椒', '豆瓣酱'], steps: ['牛肉切片上浆', '豆芽生菜焯水铺底', '牛肉滑熟', '爆香豆瓣酱干辣椒', '加水烧开', '牛肉倒入', '表面撒花椒蒜末', '热油激香'], tips: '牛肉要切薄片才嫩' },
+            { name: '青椒牛柳', emoji: '🥩', cost: '成本中等', time: '15分钟', difficulty: '中等', ingredients: ['牛里脊', '青椒', '盐', '生抽', '淀粉', '黑胡椒'], steps: ['牛肉切条上浆', '青椒切条', '牛肉滑熟', '青椒炒至断生', '牛肉回锅', '加调料调味'], tips: '牛肉不要炒太久' },
+            { name: '番茄牛腩', emoji: '🍅', cost: '成本较高', time: '60分钟', difficulty: '较难', ingredients: ['牛腩', '番茄', '洋葱', '土豆', '胡萝卜'], steps: ['牛腩切块焯水', '番茄切块', '牛腩炖煮', '另起锅炒番茄', '所有食材一起炖', '加调料调味'], tips: '牛腩要炖烂才好吃' },
+            { name: '红烧牛腱子', emoji: '🥩', cost: '成本较高', time: '90分钟', difficulty: '较难', ingredients: ['牛腱子', '冰糖', '生抽', '老抽', '八角', '桂皮'], steps: ['牛腱子焯水', '炒糖色', '下牛腱翻炒', '加调料和水', '大火烧开转小火', '炖90分钟', '切片出锅'], tips: '牛腱要炖够时间才软烂' },
+            { name: '烤牛排', emoji: '🥩', cost: '成本较高', time: '20分钟', difficulty: '中等', ingredients: ['牛排', '黑胡椒', '盐', '黄油', '蒜'], steps: ['牛排回温', '热锅化黄油', '牛排煎至所需熟度', '醒肉5分钟', '撒盐和黑胡椒'], tips: '牛排不要反复翻面' },
+            { name: '羊肉火锅', emoji: '🥩', cost: '成本较高', time: '30分钟', difficulty: '简单', ingredients: ['羊肉', '豆腐', '白菜', '粉丝', '芝麻酱'], steps: ['羊肉切片', '准备配菜', '锅底烧开', '涮肉涮菜', '蘸麻酱食用'], tips: '羊肉要切薄片' },
+            { name: '孜然羊肉', emoji: '🐑', cost: '成本中等', time: '15分钟', difficulty: '中等', ingredients: ['羊肉', '孜然', '干辣椒', '葱', '盐'], steps: ['羊肉切块', '羊肉滑熟', '爆香孜然干辣椒', '羊肉回锅', '加调料调味'], tips: '羊肉要快炒才嫩' },
+            { name: '手抓羊肉', emoji: '🐑', cost: '成本中等', time: '60分钟', difficulty: '简单', ingredients: ['羊排', '姜', '葱', '蒜', '盐'], steps: ['羊排剁块焯水', '加姜葱炖煮', '小火炖60分钟', '捞出撒盐'], tips: '羊排要炖烂才好吃' },
+            { name: '白切鸡', emoji: '🍗', cost: '成本中等', time: '30分钟', difficulty: '简单', ingredients: ['鸡腿', '姜', '葱', '盐', '油'], steps: ['鸡腿洗净', '姜葱煮开', '鸡腿浸熟', '捞出切块', '调料蘸食'], tips: '浸鸡要三起三落' },
+            { name: '盐焗鸡', emoji: '🍗', cost: '成本中等', time: '40分钟', difficulty: '中等', ingredients: ['鸡腿', '盐焗粉', '姜', '葱', '料酒'], steps: ['鸡腿腌制', '姜葱铺底', '鸡腿蒸熟', '撕成块', '撒盐焗粉'], tips: '鸡腿要蒸透' },
+            { name: '可乐鸡翅', emoji: '🍗', cost: '成本中等', time: '30分钟', difficulty: '中等', ingredients: ['鸡翅', '可乐', '生抽', '姜', '葱'], steps: ['鸡翅划两刀', '焯水去腥', '热锅煎至金黄', '加可乐和调料', '大火收汁'], tips: '可乐不用太多，刚好没过鸡翅' },
+            { name: '炸鸡翅', emoji: '🍗', cost: '成本低', time: '25分钟', difficulty: '简单', ingredients: ['鸡翅', '淀粉', '鸡蛋', '面包糠', '盐'], steps: ['鸡翅腌制', '裹淀粉蛋液面包糠', '油温170度炸', '复炸至金黄'], tips: '鸡翅要炸两遍才酥脆' },
+            { name: '鸡米花', emoji: '🍗', cost: '成本低', time: '20分钟', difficulty: '简单', ingredients: ['鸡胸肉', '淀粉', '鸡蛋', '面包糠', '盐'], steps: ['鸡肉切块腌制', '裹粉', '油炸至金黄', '配番茄酱'], tips: '鸡肉切小块更容易熟' },
+            { name: '香辣鸡胗', emoji: '🍗', cost: '成本低', time: '15分钟', difficulty: '简单', ingredients: ['鸡胗', '干辣椒', '蒜', '葱', '盐'], steps: ['鸡胗切片焯水', '爆香干辣椒蒜', '鸡胗快炒', '加调料调味'], tips: '鸡胗要切薄片' },
+            { name: '姜葱鸡', emoji: '🍗', cost: '成本低', time: '25分钟', difficulty: '简单', ingredients: ['鸡腿', '姜', '葱', '盐', '油'], steps: ['鸡腿煮熟', '切块', '姜葱爆香', '淋在鸡腿上'], tips: '鸡腿要煮熟透' },
+            { name: '口水鸡', emoji: '🍗', cost: '成本中等', time: '30分钟', difficulty: '中等', ingredients: ['鸡腿', '花生', '芝麻', '辣椒油', '花椒'], steps: ['鸡腿煮熟冰镇', '切块', '调口水汁', '淋汁撒花生芝麻'], tips: '鸡腿冰镇后口感更好' },
+            { name: '老鸭煲', emoji: '🦆', cost: '成本中等', time: '90分钟', difficulty: '中等', ingredients: ['鸭肉', '笋干', '火腿', '姜', '葱'], steps: ['鸭子焯水', '所有食材入锅', '小火炖90分钟', '加盐调味'], tips: '鸭子要炖烂才好吃' },
+            { name: '啤酒鸭', emoji: '🦆', cost: '成本中等', time: '45分钟', difficulty: '中等', ingredients: ['鸭肉', '啤酒', '姜', '蒜', '干辣椒'], steps: ['鸭肉切块', '煸炒鸭肉', '加啤酒和调料', '大火烧开转小火', '炖至鸭肉软烂'], tips: '啤酒没过鸭肉即可' },
+            { name: '酸菜鱼', emoji: '🐟', cost: '成本中等', time: '30分钟', difficulty: '较难', ingredients: ['草鱼', '酸菜', '泡椒', '豆芽', '蛋清'], steps: ['鱼肉切片上浆', '酸菜炒香', '加水和酸菜煮开', '下鱼片滑熟', '热油激香'], tips: '鱼片要薄才嫩' },
+            { name: '水煮鱼', emoji: '🐟', cost: '成本中等', time: '35分钟', difficulty: '较难', ingredients: ['草鱼', '豆芽', '生菜', '干辣椒', '花椒', '豆瓣酱'], steps: ['鱼肉切片上浆', '豆芽生菜焯水铺底', '鱼头鱼骨熬汤', '豆瓣酱炒香', '鱼片滑入', '表面撒花椒干辣椒', '热油激香'], tips: '鱼片不要煮太久' },
+            { name: '剁椒鱼头', emoji: '🐟', cost: '成本中等', time: '25分钟', difficulty: '中等', ingredients: ['鳙鱼头', '剁椒', '姜', '葱', '蒸鱼豉油'], steps: ['鱼头处理干净', '铺上剁椒', '大火蒸15分钟', '倒掉蒸水', '淋蒸鱼豉油', '热油激香'], tips: '鱼头要选新鲜的' },
+            { name: '红烧鱼', emoji: '🐟', cost: '成本低', time: '25分钟', difficulty: '中等', ingredients: ['草鱼', '生抽', '老抽', '糖', '姜', '葱'], steps: ['鱼切块煎至金黄', '爆香姜葱', '加水烧开', '加调料调味', '大火收汁'], tips: '鱼要煎透才香' },
+            { name: '糖醋鱼', emoji: '🐟', cost: '成本中等', time: '30分钟', difficulty: '较难', ingredients: ['鲤鱼', '番茄酱', '醋', '糖', '淀粉'], steps: ['鱼改花刀', '炸至金黄定型', '调制糖醋汁', '淋在鱼身上'], tips: '鱼要炸透才能定型' },
+            { name: '清蒸鲈鱼', emoji: '🐟', cost: '成本中等', time: '20分钟', difficulty: '中等', ingredients: ['鲈鱼', '葱', '姜', '蒸鱼豉油', '料酒'], steps: ['鲈鱼处理干净', '划几刀抹料酒', '铺上葱姜', '大火蒸10分钟', '倒掉蒸出的水', '淋上蒸鱼豉油', '热油激香'], tips: '蒸鱼时间要控制好' },
+            { name: '香煎带鱼', emoji: '🐟', cost: '成本低', time: '20分钟', difficulty: '简单', ingredients: ['带鱼', '盐', '料酒', '姜'], steps: ['带鱼切段', '腌制10分钟', '擦干表面', '小火煎至两面金黄'], tips: '带鱼要擦干水分才不粘锅' },
+            { name: '干煎虾', emoji: '🦐', cost: '成本中等', time: '15分钟', difficulty: '简单', ingredients: ['基围虾', '盐', '料酒', '姜', '葱'], steps: ['虾洗净', '加调料腌制', '大火煎至变红', '翻面煎至熟透'], tips: '虾要煎透' },
+            { name: '白灼虾', emoji: '🦐', cost: '成本中等', time: '10分钟', difficulty: '简单', ingredients: ['基围虾', '姜', '葱', '料酒', '生抽'], steps: ['水烧开', '加姜葱料酒', '虾下锅煮至变红', '捞出蘸料食用'], tips: '虾不要煮太久' },
+            { name: '油焖大虾', emoji: '🦐', cost: '成本中等', time: '20分钟', difficulty: '中等', ingredients: ['基围虾', '番茄酱', '糖', '醋', '料酒'], steps: ['虾去虾线', '爆香调料', '虾下锅翻炒', '加水焖煮', '大火收汁'], tips: '虾要开背才入味' },
+            { name: '避风塘虾', emoji: '🦐', cost: '成本中等', time: '20分钟', difficulty: '中等', ingredients: ['基围虾', '面包糠', '蒜蓉', '干辣椒', '盐'], steps: ['虾处理干净', '炸至金黄酥脆', '蒜蓉面包糠炸香', '所有食材翻炒', '调味出锅'], tips: '面包糠要炸到金黄酥脆' },
+            { name: '粉丝蒸扇贝', emoji: '🐚', cost: '成本中等', time: '20分钟', difficulty: '中等', ingredients: ['扇贝', '粉丝', '蒜蓉', '生抽', '葱'], steps: ['扇贝处理干净', '粉丝泡软铺底', '铺上蒜蓉', '蒸5分钟', '淋热油生抽'], tips: '扇贝不要蒸太久' },
+            { name: '蒜蓉生蚝', emoji: '🦪', cost: '成本较高', time: '15分钟', difficulty: '简单', ingredients: ['生蚝', '蒜蓉', '粉丝', '生抽', '葱'], steps: ['生蚝开壳', '粉丝泡软铺底', '铺上蒜蓉', '蒸8分钟', '淋热油'], tips: '生蚝要选新鲜的' },
+            { name: '清蒸梭子蟹', emoji: '🦀', cost: '成本较高', time: '20分钟', difficulty: '简单', ingredients: ['梭子蟹', '姜', '葱', '料酒', '生抽'], steps: ['蟹洗净切块', '姜葱铺底', '蟹块摆好', '大火蒸15分钟', '蘸料食用'], tips: '蟹要蒸透' },
+            { name: '香辣蟹', emoji: '🦀', cost: '成本较高', time: '30分钟', difficulty: '较难', ingredients: ['梭子蟹', '干辣椒', '花椒', '葱', '姜', '蒜'], steps: ['蟹斩块', '蟹块炸至金黄', '爆香辣椒花椒', '蟹块回锅', '加调料翻炒'], tips: '蟹要炸透' },
+            { name: '姜葱炒花蛤', emoji: '🐚', cost: '成本低', time: '15分钟', difficulty: '简单', ingredients: ['花蛤', '姜', '葱', '料酒', '盐'], steps: ['花蛤吐沙', '爆香姜葱', '花蛤下锅', '加料酒翻炒', '张嘴即出锅'], tips: '花蛤要吐沙干净' },
+            { name: '辣炒蛏子', emoji: '🐚', cost: '成本中等', time: '15分钟', difficulty: '简单', ingredients: ['蛏子', '干辣椒', '姜', '葱', '料酒'], steps: ['蛏子吐沙', '爆香辣椒姜', '蛏子下锅', '加料酒翻炒', '张口即出锅'], tips: '蛏子不要炒太久' },
+            { name: '海参汤', emoji: '🥒', cost: '成本较高', time: '30分钟', difficulty: '中等', ingredients: ['海参', '鸡肉', '枸杞', '姜', '盐'], steps: ['海参处理切片', '鸡肉炖汤', '加入海参枸杞', '煮10分钟', '加盐调味'], tips: '海参要泡发好' },
+            { name: '海带排骨汤', emoji: '🥬', cost: '成本低', time: '60分钟', difficulty: '简单', ingredients: ['海带', '排骨', '姜', '盐'], steps: ['排骨焯水', '海带泡发', '所有食材入锅', '小火炖60分钟', '加盐调味'], tips: '排骨要炖烂' },
+            { name: '紫菜蛋花汤', emoji: '🥣', cost: '成本低', time: '10分钟', difficulty: '简单', ingredients: ['紫菜', '鸡蛋', '虾皮', '葱', '盐', '香油'], steps: ['水烧开', '紫菜撕碎放入', '蛋液淋入', '加虾皮', '加盐调味', '撒葱花淋香油'], tips: '简单快手汤' }
+        ];
+
+        let selectedIngredients = [];
+        let currentCategory = 'veggie';
+        let recognition = null;
+        let isRecording = false;
+        let currentStream = null;
+        let selectedVeggie = null;
+
+        function initVoice() {
+            if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                recognition = new SpeechRecognition();
+                recognition.lang = 'zh-CN';
+                recognition.continuous = false;
+                recognition.interimResults = false;
+                recognition.onresult = function(event) {
+                    const transcript = event.results[0][0].transcript;
+                    document.getElementById('ingredientInput').value = transcript;
+                    addIngredient(transcript);
+                };
+                recognition.onend = function() {
+                    isRecording = false;
+                    document.getElementById('voiceBtn').classList.remove('recording');
+                };
+                recognition.onerror = function() {
+                    isRecording = false;
+                    document.getElementById('voiceBtn').classList.remove('recording');
+                };
+            }
+        }
+
+        function toggleVoice() {
+            if (!recognition) {
+                alert('抱歉，您的浏览器不支持语音识别功能，请使用 Chrome 浏览器');
+                return;
+            }
+            if (isRecording) {
+                recognition.stop();
+            } else {
+                recognition.start();
+                isRecording = true;
+                document.getElementById('voiceBtn').classList.add('recording');
+            }
+        }
+
+        function addIngredient(ing) {
+            const cleanIng = ing.replace(/[，。、！？；：""''【】（）]/g, '').trim();
+            if (cleanIng && !selectedIngredients.includes(cleanIng)) {
+                selectedIngredients.push(cleanIng);
+                renderSelectedIngredients();
+            }
+            document.getElementById('ingredientInput').value = '';
+        }
+
+        function removeIngredient(ing) {
+            selectedIngredients = selectedIngredients.filter(i => i !== ing);
+            renderSelectedIngredients();
+        }
+
+        function renderSelectedIngredients() {
+            const container = document.getElementById('selectedIngredients');
+            container.innerHTML = selectedIngredients.map(ing => 
+                `<span class="ingredient-tag" onclick="removeIngredient('${ing}')">${ing}<span class="remove">✕</span></span>`
+            ).join('');
+        }
+
+        function searchRecipes() {
+            const input = document.getElementById('ingredientInput').value.trim();
+            if (input) addIngredient(input);
+            
+            const results = document.getElementById('recipeResults');
+            
+            if (selectedIngredients.length === 0) {
+                results.innerHTML = `
+                    <div class="card">
+                        <div class="no-result">
+                            <div class="icon">🍳</div>
+                            <p>请选择或输入食材开始搜索</p>
+                        </div>
+                    </div>`;
+                return;
+            }
+
+            const matchedRecipes = recipes.filter(recipe => {
+                const recipeIng = recipe.ingredients.map(i => i.toLowerCase());
+                return selectedIngredients.some(ing => 
+                    recipeIng.some(ri => ri.includes(ing.toLowerCase()) || ing.toLowerCase().includes(ri))
+                );
+            });
+
+            if (matchedRecipes.length === 0) {
+                results.innerHTML = `
+                    <div class="card">
+                        <div class="card-title"><span class="emoji">😢</span> 没有找到匹配菜谱</div>
+                        <div class="card-content">
+                            <p>当前食材：${selectedIngredients.join('、')}</p>
+                            <p style="margin-top: 8px; color: var(--text-light);">试试这些常见组合：</p>
+                            <div class="ingredient-tags" style="margin-top: 8px;">
+                                <span class="ingredient-tag" onclick="quickSelect(['番茄','鸡蛋'])">番茄+鸡蛋</span>
+                                <span class="ingredient-tag" onclick="quickSelect(['土豆','茄子','青椒'])">土豆+茄子+青椒</span>
+                                <span class="ingredient-tag" onclick="quickSelect(['黄瓜','蒜'])">黄瓜+蒜</span>
+                            </div>
+                        </div>
+                    </div>`;
+                return;
+            }
+
+            results.innerHTML = `
+                <div class="card">
+                    <div class="card-title"><span class="emoji">🍳</span> 找到 ${matchedRecipes.length} 道菜谱</div>
+                </div>
+                ${matchedRecipes.map(recipe => `
+                    <div class="recipe-card">
+                        <div class="recipe-header">
+                            <span class="recipe-name">${recipe.emoji} ${recipe.name}</span>
+                            <span class="recipe-cost">${recipe.cost}</span>
+                        </div>
+                        <div class="recipe-body">
+                            <div class="recipe-section">
+                                <div class="recipe-section-title">⏱️ ${recipe.time} | 📊 ${recipe.difficulty}</div>
+                            </div>
+                            <div class="recipe-section">
+                                <div class="recipe-section-title">🥗 食材</div>
+                                <div class="recipe-section-content">${recipe.ingredients.join('、')}</div>
+                            </div>
+                            <div class="recipe-section">
+                                <div class="recipe-section-title">👨‍🍳 步骤</div>
+                                <div class="recipe-section-content">${recipe.steps.map((s, i) => `${i+1}. ${s}`).join('<br>')}</div>
+                            </div>
+                            <div style="margin-top: 10px; padding: 10px; background: #fff3e0; border-radius: 8px;">
+                                <span style="color: var(--secondary);">💡 小贴士：</span>${recipe.tips}
+                            </div>
+                        </div>
+                    </div>
+                `).join('')}`;
+        }
+
+        function quickSelect(ings) {
+            selectedIngredients = [...ings];
+            renderSelectedIngredients();
+            searchRecipes();
+        }
+
+        function showRecommend() {
+            selectedIngredients = [];
+            const popularRecipes = recipes.filter(r => r.cost === '成本低').slice(0, 5);
+            document.getElementById('recipeResults').innerHTML = `
+                <div class="card">
+                    <div class="card-title"><span class="emoji">⭐</span> 今日推荐 - 便宜又好吃</div>
+                </div>
+                ${popularRecipes.map(recipe => `
+                    <div class="recipe-card">
+                        <div class="recipe-header">
+                            <span class="recipe-name">${recipe.emoji} ${recipe.name}</span>
+                            <span class="recipe-cost">${recipe.cost}</span>
+                        </div>
+                        <div class="recipe-body">
+                            <div class="recipe-section">
+                                <div class="recipe-section-title">⏱️ ${recipe.time} | 📊 ${recipe.difficulty}</div>
+                            </div>
+                            <div class="recipe-section">
+                                <div class="recipe-section-title">🥗 食材</div>
+                                <div class="recipe-section-content">${recipe.ingredients.join('、')}</div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('')}`;
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+            document.getElementById('page-' + tab).classList.add('active');
+            const tabIndex = { home: 1, guide: 2, identify: 3 };
+            document.querySelector(`.tab-item:nth-child(${tabIndex[tab]})`).classList.add('active');
+
+            if (tab === 'guide') renderGuideList();
+            if (tab === 'veggies') renderVeggieGrid();
+            if (tab === 'identify') openCameraModal();
+        }
+
+        function switchCategory(category) {
+            currentCategory = category;
+            document.querySelectorAll('.category-tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            renderGuideList();
+        }
+
+        function getCurrentData() {
+            switch (currentCategory) {
+                case 'meat': return meatData;
+                case 'seafood': return seafoodData;
+                case 'tofu': return tofuData;
+                case 'eggs': return eggsData;
+                case 'fruit': return fruitData;
+                default: return veggieData;
+            }
+        }
+
+        function renderGuideList() {
+            const data = getCurrentData();
+            const container = document.getElementById('guideList');
+            container.innerHTML = data.map(item => `
+                <div class="guide-card" onclick="showItemDetail('${item.name}')">
+                    <div class="guide-card-header">
+                        <span class="emoji">${item.emoji}</span>
+                        <div class="info">
+                            <div class="name">${item.name}</div>
+                            <div class="meta">${item.category} · ${item.season}</div>
+                        </div>
+                    </div>
+                    <div class="guide-card-body">
+                        ${item.tips.slice(0, 3).map(tip => `<span class="tag tag-good">${tip}</span>`).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterGuide() {
+            const query = document.getElementById('guideSearch').value.toLowerCase();
+            const data = getCurrentData();
+            const filtered = data.filter(v => v.name.toLowerCase().includes(query) || v.category.toLowerCase().includes(query));
+            const container = document.getElementById('guideList');
+            container.innerHTML = filtered.map(item => `
+                <div class="guide-card" onclick="showItemDetail('${item.name}')">
+                    <div class="guide-card-header">
+                        <span class="emoji">${item.emoji}</span>
+                        <div class="info">
+                            <div class="name">${item.name}</div>
+                            <div class="meta">${item.category} · ${item.season}</div>
+                        </div>
+                    </div>
+                    <div class="guide-card-body">
+                        ${item.tips.slice(0, 3).map(tip => `<span class="tag tag-good">${tip}</span>`).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderVeggieGrid() {
+            const container = document.getElementById('veggieGrid');
+            container.innerHTML = veggieData.map(veggie => `
+                <div class="veggie-item" onclick="showItemDetail('${veggie.name}')">
+                    <div class="veggie-emoji">${veggie.emoji}</div>
+                    <div class="veggie-name">${veggie.name}</div>
+                    <div class="veggie-category">${veggie.category}</div>
+                </div>
+            `).join('');
+        }
+
+        function filterVeggies() {
+            const query = document.getElementById('veggieSearch').value.toLowerCase();
+            const filtered = veggieData.filter(v => v.name.toLowerCase().includes(query) || v.category.toLowerCase().includes(query));
+            const container = document.getElementById('veggieGrid');
+            container.innerHTML = filtered.map(veggie => `
+                <div class="veggie-item" onclick="showItemDetail('${veggie.name}')">
+                    <div class="veggie-emoji">${veggie.emoji}</div>
+                    <div class="veggie-name">${veggie.name}</div>
+                    <div class="veggie-category">${veggie.category}</div>
+                </div>
+            `).join('');
+        }
+
+        function showItemDetail(name) {
+            const data = getCurrentData();
+            const item = data.find(v => v.name === name);
+            if (!item) return;
+
+            const priceText = item.price === 'low' ? '价格低' : item.price === 'medium' ? '价格中' : '价格较高';
+            const partsHtml = item.parts ? `
+                <h4 style="margin: 16px 0 8px; color: var(--primary);">🔪 部位识别</h4>
+                <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;">
+                    ${item.parts.map(part => `<span class="tag tag-neutral">${part}</span>`).join('')}
+                </div>
+            ` : '';
+
+            document.getElementById('modalTitle').textContent = `${item.emoji} ${item.name}`;
+            document.getElementById('modalBody').innerHTML = `
+                <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+                    <span class="tag tag-neutral">📂 ${item.category}</span>
+                    <span class="tag tag-neutral">📅 ${item.season}</span>
+                    <span class="tag ${item.price === 'low' ? 'tag-good' : 'tag-neutral'}">💰 ${priceText}</span>
+                </div>
+
+                ${partsHtml}
+
+                <h4 style="margin: 16px 0 8px; color: var(--success);">✅ 优质特征</h4>
+                <ul class="tip-list">
+                    ${item.tips.map(tip => `
+                        <li class="tip-item">
+                            <div class="tip-icon">✓</div>
+                            <div class="tip-text">${tip}</div>
+                        </li>
+                    `).join('')}
+                </ul>
+
+                <h4 style="margin: 16px 0 8px; color: var(--danger);">❌ 应避免</h4>
+                <ul class="tip-list">
+                    ${item.bad.map(tip => `
+                        <li class="tip-item">
+                            <div class="tip-icon" style="background: #ffebee;">✕</div>
+                            <div class="tip-text">${tip}</div>
+                        </li>
+                    `).join('')}
+                </ul>
+            `;
+            document.getElementById('detailModal').classList.add('show');
+        }
+
+        function closeModal() {
+            document.getElementById('detailModal').classList.remove('show');
+        }
+
+        document.getElementById('detailModal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        document.getElementById('ingredientInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                const val = this.value.trim();
+                if (val) {
+                    addIngredient(val);
+                    this.value = '';
+                }
+            }
+        });
+
+        function openCameraModal() {
+            document.getElementById('cameraModal').classList.add('show');
+            initVeggieSelector();
+            resetCameraState();
+        }
+
+        function closeCameraModal() {
+            document.getElementById('cameraModal').classList.remove('show');
+            stopCamera();
+            resetCameraState();
+        }
+
+        function resetCameraState() {
+            document.getElementById('cameraContainer').style.display = 'none';
+            document.getElementById('cameraPlaceholder').style.display = 'block';
+            document.getElementById('captureResult').style.display = 'none';
+            document.getElementById('identifyResult').style.display = 'none';
+            selectedVeggie = null;
+        }
+
+        function initVeggieSelector() {
+            const container = document.getElementById('veggieSelector');
+            const allData = [...veggieData, ...meatData, ...seafoodData].slice(0, 20);
+            container.innerHTML = allData.map(item => `
+                <div class="veggie-option" onclick="selectVeggieManually('${item.name}')">
+                    <span class="emoji">${item.emoji}</span>
+                    <span class="name">${item.name}</span>
+                </div>
+            `).join('');
+        }
+
+        async function startCamera() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                alert('抱歉，您的浏览器不支持摄像头功能\n\n请使用以下方式：\n1. Chrome 浏览器（推荐）\n2. Safari 浏览器\n3. 升级到最新版本浏览器');
+                return;
+            }
+            
+            try {
+                const constraints = { 
+                    video: { 
+                        facingMode: 'environment',
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    } 
+                };
+                
+                let stream;
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia(constraints);
+                } catch (e) {
+                    stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                }
+                
+                currentStream = stream;
+                document.getElementById('cameraVideo').srcObject = stream;
+                document.getElementById('cameraContainer').style.display = 'block';
+                document.getElementById('cameraPlaceholder').style.display = 'none';
+            } catch (err) {
+                console.error('Camera error:', err);
+                let errorMsg = '无法访问摄像头\n\n请检查：\n';
+                if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                    errorMsg += '1. 请在浏览器设置中允许摄像头权限\n';
+                    errorMsg += '2. 点击地址栏旁边的摄像头图标允许访问';
+                } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+                    errorMsg += '1. 未检测到摄像头设备\n';
+                    errorMsg += '2. 请检查设备是否正常';
+                } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+                    errorMsg += '1. 摄像头被其他应用占用\n';
+                    errorMsg += '2. 请关闭其他使用摄像头的应用';
+                } else {
+                    errorMsg += '1. 请确保在 HTTPS 或 localhost 环境下访问\n';
+                    errorMsg += '2. 或者使用手动选择蔬菜功能';
+                }
+                alert(errorMsg);
+            }
+        }
+
+        function stopCamera() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+            }
+        }
+
+        function captureImage() {
+            const video = document.getElementById('cameraVideo');
+            const canvas = document.getElementById('cameraCanvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0);
+            
+            const imageData = canvas.toDataURL('image/jpeg');
+            document.getElementById('capturedImage').src = imageData;
+            
+            stopCamera();
+            
+            document.getElementById('cameraContainer').style.display = 'none';
+            document.getElementById('cameraPlaceholder').style.display = 'none';
+            document.getElementById('captureResult').style.display = 'block';
+
+            document.getElementById('identifyResult').style.display = 'none';
+            document.getElementById('viewGuideBtn').style.display = 'none';
+
+            const veggieSelector = document.createElement('div');
+            veggieSelector.className = 'card';
+            veggieSelector.style.marginTop = '12px';
+            veggieSelector.innerHTML = `
+                <div class="card-title"><span class="emoji">🤔</span> 请选择这是什么食材</div>
+                <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px;">
+                    <span class="tag tag-neutral" style="cursor: pointer;" onclick="setCaptureCategory('veggie')">🥬 蔬菜</span>
+                    <span class="tag tag-neutral" style="cursor: pointer;" onclick="setCaptureCategory('meat')">🥩 肉类</span>
+                    <span class="tag tag-neutral" style="cursor: pointer;" onclick="setCaptureCategory('seafood')">🦐 海鲜</span>
+                    <span class="tag tag-neutral" style="cursor: pointer;" onclick="setCaptureCategory('tofu')">🧈 豆制品</span>
+                    <span class="tag tag-neutral" style="cursor: pointer;" onclick="setCaptureCategory('eggs')">🥚 蛋类</span>
+                    <span class="tag tag-neutral" style="cursor: pointer;" onclick="setCaptureCategory('fruit')">🍎 水果</span>
+                </div>
+                <div class="veggie-selector" id="postCaptureVeggies"></div>
+            `;
+
+            const existingSelector = document.getElementById('captureResult').querySelector('.card');
+            if (existingSelector) existingSelector.remove();
+            document.getElementById('captureResult').appendChild(veggieSelector);
+
+            setCaptureCategory('veggie');
+        }
+
+        function setCaptureCategory(category) {
+            let data;
+            switch (category) {
+                case 'meat': data = meatData; break;
+                case 'seafood': data = seafoodData; break;
+                case 'tofu': data = tofuData; break;
+                case 'eggs': data = eggsData; break;
+                case 'fruit': data = fruitData; break;
+                default: data = veggieData;
+            }
+            const container = document.getElementById('postCaptureVeggies');
+            if (container) {
+                container.innerHTML = data.slice(0, 24).map(item => `
+                    <div class="veggie-option" onclick="confirmVeggie('${item.name}')">
+                        <span class="emoji">${item.emoji}</span>
+                        <span class="name">${item.name}</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function selectVeggieManually(name) {
+            confirmVeggie(name);
+        }
+
+        function confirmVeggie(name) {
+            selectedVeggie = veggieData.find(v => v.name === name);
+            if (!selectedVeggie) return;
+            
+            document.getElementById('resultEmoji').textContent = selectedVeggie.emoji;
+            document.getElementById('resultName').textContent = selectedVeggie.name;
+            document.getElementById('resultCategory').textContent = selectedVeggie.category;
+            document.getElementById('identifyResult').style.display = 'block';
+            document.getElementById('viewGuideBtn').style.display = 'flex';
+            
+            const postCaptureSelector = document.getElementById('captureResult').querySelector('.card');
+            if (postCaptureSelector) postCaptureSelector.remove();
+            
+            selectedIngredients = [selectedVeggie.name];
+            renderSelectedIngredients();
+        }
+
+        function retakePhoto() {
+            document.getElementById('captureResult').style.display = 'none';
+            document.getElementById('cameraPlaceholder').style.display = 'block';
+            selectedVeggie = null;
+        }
+
+        function viewVeggieGuide() {
+            if (selectedVeggie) {
+                closeCameraModal();
+                showItemDetail(selectedVeggie.name);
+            }
+        }
+
+        function openCamera() {
+            openCameraModal();
+        }
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(registration => {
+                        console.log('SW registered:', registration.scope);
+                    })
+                    .catch(err => {
+                        console.log('SW registration failed:', err);
+                    });
+            });
+        }
+
+        initVoice();
+        renderGuideList();
+        renderVeggieGrid();
+    </script>
+</body>
+</html>
